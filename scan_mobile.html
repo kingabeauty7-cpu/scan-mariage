@@ -1,0 +1,93 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Scan & Validate - Kiné & Gana</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    body { font-family: Arial, sans-serif; background:#f7f2ec; color:#2b2b2b; margin:0; padding:0; display:flex; flex-direction:column; align-items:center; }
+    header { background:#b89147; color:white; padding:12px; text-align:center; width:100%; }
+    #reader { width:100%; max-width:520px; margin:16px auto; }
+    #result { text-align:center; font-weight:700; padding:12px; min-height:48px; white-space:pre-line; }
+    button { background:#b89147; color:white; border:none; padding:10px 16px; border-radius:8px; font-weight:600; }
+    footer { text-align:center; margin-top:12px; padding:10px; font-size:13px; color:#666; }
+    .controls { width:100%; max-width:520px; margin:12px auto; display:flex; gap:8px; }
+    input[type="text"] { flex:1; padding:10px; border-radius:8px; border:1px solid #ddd; }
+    label { font-size:13px; color:#444; }
+  </style>
+</head>
+<body>
+  <header><h2>Scan & Validate — Kiné & Gana</h2></header>
+
+  <div class="controls" style="flex-direction:column;">
+    <label>Apps Script Web App URL</label>
+    <input id="appsUrl" type="text" placeholder="COLLER ICI VOTRE URL /exec">
+    <label>Clé secrète</label>
+    <input id="secretKey" type="text" placeholder="KG-MARIAGE-2025-9X!4bR7Q">
+    <div style="display:flex; gap:8px; margin-top:8px;">
+      <button id="saveSettings">Enregistrer paramètres</button>
+      <button id="start">Démarrer la caméra</button>
+    </div>
+  </div>
+
+  <div id="reader"></div>
+  <div id="result"></div>
+  <footer>Scanner sécurisé — Kiné & Gana</footer>
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.7/minified/html5-qrcode.min.js"></script>
+  <script>
+    const resultEl = document.getElementById('result');
+    const startBtn = document.getElementById('start');
+    const saveBtn = document.getElementById('saveSettings');
+    const appsUrlInput = document.getElementById('appsUrl');
+    const secretInput = document.getElementById('secretKey');
+
+    function loadSettings() {
+      appsUrlInput.value = localStorage.getItem('apps_url') || "";
+      secretInput.value = localStorage.getItem('apps_secret') || "";
+    }
+    function saveSettings() {
+      localStorage.setItem('apps_url', appsUrlInput.value.trim());
+      localStorage.setItem('apps_secret', secretInput.value.trim());
+      resultEl.innerText = 'Paramètres enregistrés.';
+    }
+    saveBtn.addEventListener('click', saveSettings);
+    loadSettings();
+
+    let scanner;
+    startBtn.addEventListener('click', async () => {
+      if (!appsUrlInput.value.trim()) { resultEl.innerText = 'Veuillez entrer l URL.'; return; }
+      if (!secretInput.value.trim()) { resultEl.innerText = 'Veuillez entrer la clé secrète.'; return; }
+
+      startBtn.disabled = true;
+      resultEl.innerText = 'Démarrage caméra...';
+
+      scanner = new Html5Qrcode('reader');
+      await scanner.start({ facingMode: "environment" }, { fps:10, qrbox:250 },
+        async (decoded) => {
+          await scanner.stop();
+          resultEl.innerText = 'Code lu, vérification...';
+
+          try {
+            const resp = await fetch(appsUrlInput.value.trim(), {
+              method: 'POST',
+              headers: { 'Content-Type':'application/json' },
+              body: JSON.stringify({
+                code: decoded,
+                scannedBy: "Gate-Mobile",
+                secret: secretInput.value.trim()
+              })
+            });
+            const data = await resp.json();
+            if (data.valid) resultEl.innerText = '✔ Accès validé';
+            else resultEl.innerText = '❌ ' + data.message;
+          } catch (e) {
+            resultEl.innerText = 'Erreur : ' + e;
+          }
+          startBtn.disabled = false;
+        }
+      );
+    });
+  </script>
+</body>
+</html>
